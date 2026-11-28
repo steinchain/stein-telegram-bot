@@ -2,7 +2,6 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import type { chainTools } from "./chain";
 import { RULES, documents, userTurn } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-haiku-5-5";
@@ -14,10 +13,13 @@ export const NO_ANSWER =
 export type Answerer = (question: string, context?: string) => Promise<string>;
 
 /** Most requests to the model for one question: lookups, then the answer. */
-const MAX_ITERATIONS = 4;
+const MAX_ITERATIONS = 8;
 
-/** An answerer that asks `model` through `client`, with `tools` to look things up on the devnet. */
-export function answerer(client: Anthropic, model: string, tools: ReturnType<typeof chainTools> = []): Answerer {
+/** Lookups the model may make while answering. */
+export type Tools = NonNullable<Parameters<Anthropic["beta"]["messages"]["toolRunner"]>[0]["tools"]>;
+
+/** An answerer that asks `model` through `client`, with `tools` to look things up. */
+export function answerer(client: Anthropic, model: string, tools: Tools = []): Answerer {
   // Server-side fallback re-runs a request the model's safety classifiers
   // declined on another model, inside the same call. Haiku has none.
   const fallback = !model.includes("haiku");

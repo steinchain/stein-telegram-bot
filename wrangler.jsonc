@@ -24,10 +24,15 @@
     // everyone together. Its key is the secret FAUCET_SEED
     // (scripts/make-faucet-key.mjs); without it /faucet is switched off.
     "FAUCET_AMOUNT_STEIN": "10",
-    "FAUCET_DAILY_CAP": "50"
+    "FAUCET_DAILY_CAP": "50",
+    // The web chat (POST /chat): the pages that may use it, and the most
+    // answers it gives in one day to all visitors together.
+    "WEB_ORIGINS": "https://steinchain.com,https://www.steinchain.com",
+    "WEB_DAILY_CAP": "300"
   },
   // Who used the faucet in the last 24 hours: a Telegram user id and an
-  // address per claim, forgotten after a day.
+  // address per claim, forgotten after a day. Also the number of answers the
+  // web chat has given today; nothing about a web visitor is kept.
   "kv_namespaces": [{ "binding": "FAUCET", "id": "b2002d9d22e745d28c495da3cb499048" }],
   "ratelimits": [
     // One person: 5 questions a minute.

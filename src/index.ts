@@ -8,9 +8,12 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { type Answerer, DEFAULT_MODEL, answerer, failureMessage } from "./answer";
 import { DEFAULT_RPC, chainTools } from "./chain";
+import { codeTools } from "./code";
+import { CODE } from "./code.generated";
 import { walletCore } from "./core";
 import { type FaucetConfig, type FaucetDeps, type Ledger, claim, parseSeed } from "./faucet";
 import { type Fetch, type Rules, type TgUpdate, decide, reply, telegram } from "./telegram";
+import { handleChat } from "./web";
 
 export interface Env {
   TELEGRAM_BOT_TOKEN: string;
@@ -30,8 +33,12 @@ export interface Env {
   FAUCET_AMOUNT_STEIN?: string;
   /** Most claims in one day, from everyone together. */
   FAUCET_DAILY_CAP?: string;
-  /** Who claimed in the last day. */
+  /** Who claimed in the last day, and how many answers the web page has had today. */
   FAUCET?: Ledger;
+  /** Comma-separated origins whose pages may use the web chat. */
+  WEB_ORIGINS?: string;
+  /** Most web answers in one day, from all visitors together. */
+  WEB_DAILY_CAP?: string;
   /** Per person. */
   USER_LIMITER: RateLimit;
   /** Everyone together: a ceiling on what the bot can spend. */
@@ -130,6 +137,16 @@ export default {
     if (request.method === "GET" && url.pathname === "/") {
       return new Response("stein-telegram-bot\n");
     }
+    const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
+    // What the model may look up: the devnet's state and the public source.
+    const answer = () =>
+      answerer(new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), env.MODEL || DEFAULT_MODEL, [
+        ...chainTools(fetcher, env.RPC_URL || DEFAULT_RPC),
+        ...codeTools(CODE),
+      ]);
+    if (url.pathname === "/chat") {
+      return handleChat(request, env, { answer: answer(), now: () => Date.now() });
+    }
     if (request.method !== "POST" || url.pathname !== "/telegram") {
       return new Response("not found\n", { status: 404 });
     }
@@ -142,10 +159,7 @@ export default {
     } catch {
       return new Response("bad request\n", { status: 400 });
     }
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-    const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
-    const tools = chainTools(fetcher, env.RPC_URL || DEFAULT_RPC);
-    const deps: Deps = { fetcher, answer: answerer(client, env.MODEL || DEFAULT_MODEL, tools) };
+    const deps: Deps = { fetcher, answer: answer() };
     const config = faucetConfig(env);
     if (config && env.FAUCET) {
       const ledger = env.FAUCET;

@@ -1,8 +1,10 @@
 # Stein Chain Telegram bot
 
-Answers questions about [Stein Chain](https://steinchain.com) in Telegram,
-from the project's own published documents. It is a Cloudflare Worker that
-Telegram calls with each message; it asks Claude, and replies.
+Answers questions about [Stein Chain](https://steinchain.com) in Telegram and
+on steinchain.com, from the project's own published documents and public
+source code. It is a Cloudflare Worker that Telegram calls with each message,
+and that the site's chat box calls with each question; it asks Claude, and
+replies.
 
 It is an automated assistant and says so. It can be wrong.
 
@@ -17,6 +19,11 @@ It is an automated assistant and says so. It can be wrong.
 - **Looks up** the devnet's current state on a public node (`RPC_URL`): the
   block height, an account, a transaction, recent blocks, tokens and pools.
   The lookups only read.
+- **Reads the public source code.** A snapshot of `stein-chain` and
+  `stein-wallet` is bundled with it (`src/code.generated.ts`); it can list
+  files, search them and read parts of them, and it cites the file, lines
+  and GitHub address of what it read. Private repositories are never in the
+  snapshot: the script that builds it refuses one.
 - **Gives out devnet STEIN.** `/faucet <address>` sends 10 STEIN from an
   account of the bot's own, once a day per person and per address, and at
   most 50 times a day in all. The model takes no part in it.
@@ -72,6 +79,26 @@ It is an automated assistant and says so. It can be wrong.
    before they press Start, the line on the bot's profile and its command
    menu. The picture and display name are set in @BotFather.
 
+## The web chat
+
+`POST /chat` with `{"question": "…"}` returns `{"answer": "…"}`, for the chat
+box on steinchain.com. A web visitor has no account, so the limits do the
+work:
+
+- only pages on `WEB_ORIGINS` may call it from a browser;
+- each visitor's address gets the per-person rate (5 a minute), and all
+  callers together the global one (30 a minute);
+- it gives at most `WEB_DAILY_CAP` answers a day (300), then says to come
+  back tomorrow or ask in Telegram;
+- a question is at most 1,500 characters and is answered on its own: no
+  conversation is kept;
+- there is no faucet on the web.
+
+The origin check stops other sites' pages, not a script that writes its own
+`Origin` header; what bounds a script is the daily ceiling, which bounds the
+day's spend. Nothing about a visitor is stored: the day's count is one
+number. Set a monthly limit on the API key in the Anthropic console as well.
+
 ## The faucet
 
 The faucet has an account of its own. Its key is a Worker secret and exists
@@ -102,7 +129,8 @@ were read from the cache.
 
 `npm run knowledge` rebuilds `src/knowledge.generated.ts` from the `main`
 branch of `stein-site`, `stein-chain` and `stein-wallet`, checked out beside
-this repository. Review the diff, commit it, and deploy. What the bot may and
+this repository, and `npm run code` rebuilds the source snapshot from the two
+public ones. Review the diff, commit it, and deploy. What the bot may and
 may not say is in `src/prompt.ts`.
 
 ## Develop
