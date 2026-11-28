@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { RULES, documents, userTurn } from "./prompt";
 
-export const DEFAULT_MODEL = "claude-opus-5-5";
+export const DEFAULT_MODEL = "claude-haiku-5-5";
 
 /** Said when the model declines, or returns no text. */
 export const NO_ANSWER =
