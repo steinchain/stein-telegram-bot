@@ -45,7 +45,9 @@ export const HELP =
   "wallet or the explorer work and I answer from the project's published " +
   "documents. I can be wrong, so check anything that matters against " +
   "steinchain.com.\n\n" +
-  "In a group, mention me or reply to one of my messages. I never message " +
+  "In a group, start your message with /ask, mention me, or reply to one " +
+  "of my messages. I can also look things up on the devnet: the current " +
+  "block, a transaction, an address. I never message " +
   "anyone first, and nobody from Stein Chain will ask for your key or " +
   "passphrase.";
 
