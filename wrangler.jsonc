@@ -28,8 +28,21 @@
     // The web chat (POST /chat): the pages that may use it, and the most
     // answers it gives in one day to all visitors together.
     "WEB_ORIGINS": "https://steinchain.com,https://www.steinchain.com",
-    "WEB_DAILY_CAP": "300"
+    "WEB_DAILY_CAP": "300",
+    // The watch (src/monitor.ts): every five minutes the public node, these
+    // followers, these pages and the faucet's balance are checked.
+    // ALERT_CHAT_ID is the team's private group "Stein Chain Alerts": it is
+    // told of every problem and when it is over. STATUS_CHAT_ID is the
+    // public channel t.me/steinchainstatus, where the bot is an admin that
+    // may only post: it is told what a user would notice, later and in
+    // fewer words. With ALERT_CHAT_ID empty nothing is watched.
+    "ALERT_CHAT_ID": "-5551144697",
+    "STATUS_CHAT_ID": "@steinchainstatus",
+    "WATCH_FOLLOWERS": "https://stein-follower.nick-598.workers.dev",
+    "WATCH_SITES": "https://steinchain.com,https://wallet.steinchain.com,https://steinscan.io",
+    "FAUCET_LOW_STEIN": "100"
   },
+  "triggers": { "crons": ["*/5 * * * *"] },
   // Who used the faucet in the last 24 hours: a Telegram user id and an
   // address per claim, forgotten after a day. Also the number of answers the
   // web chat has given today; nothing about a web visitor is kept.

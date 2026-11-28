@@ -12,6 +12,7 @@ import { codeTools } from "./code";
 import { CODE } from "./code.generated";
 import { walletCore } from "./core";
 import { type FaucetConfig, type FaucetDeps, type Ledger, claim, parseSeed } from "./faucet";
+import { type MonitorConfig, watch } from "./monitor";
 import { type Fetch, type Rules, type TgUpdate, decide, reply, telegram } from "./telegram";
 import { handleChat } from "./web";
 
@@ -39,6 +40,16 @@ export interface Env {
   WEB_ORIGINS?: string;
   /** Most web answers in one day, from all visitors together. */
   WEB_DAILY_CAP?: string;
+  /** The team's Telegram chat, told of every problem. Without it nothing is watched. */
+  ALERT_CHAT_ID?: string;
+  /** The public status channel, told what a user would notice. */
+  STATUS_CHAT_ID?: string;
+  /** Comma-separated addresses of other followers to watch. */
+  WATCH_FOLLOWERS?: string;
+  /** Comma-separated pages that must load. */
+  WATCH_SITES?: string;
+  /** Whole STEIN below which the faucet is reported as low. */
+  FAUCET_LOW_STEIN?: string;
   /** Per person. */
   USER_LIMITER: RateLimit;
   /** Everyone together: a ceiling on what the bot can spend. */
@@ -178,5 +189,36 @@ export default {
     // has to wait for is one it sends again.
     ctx.waitUntil(handleUpdate(update, env, deps));
     return new Response("ok\n");
+  },
+
+  /** The watch (src/monitor.ts), on the schedule in wrangler.jsonc. */
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    const chat = env.ALERT_CHAT_ID?.trim();
+    if (!chat || !env.FAUCET) return;
+    const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
+    const list = (text: string | undefined) => (text ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    const status = env.STATUS_CHAT_ID?.trim();
+    const send = (to: string, text: string) =>
+      telegram(fetcher, env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+        chat_id: to,
+        text,
+        link_preview_options: { is_disabled: true },
+      });
+    const faucet = faucetConfig(env);
+    const config: MonitorConfig = {
+      rpc: env.RPC_URL || DEFAULT_RPC,
+      followers: list(env.WATCH_FOLLOWERS),
+      sites: list(env.WATCH_SITES),
+      faucetAddress: faucet ? (await walletCore()).addressFromSeed(faucet.seed) : undefined,
+      faucetLowStein: Number(env.FAUCET_LOW_STEIN) || 100,
+    };
+    await watch({
+      fetcher,
+      ledger: env.FAUCET,
+      config,
+      now: () => Date.now(),
+      tell: (text) => send(chat, text),
+      tellPublic: status ? (text) => send(status, text) : undefined,
+    });
   },
 } satisfies ExportedHandler<Env>;
