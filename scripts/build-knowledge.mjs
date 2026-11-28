@@ -53,6 +53,10 @@ const documents = [
     text: read("stein-chain", "docs/CONTRACTS.md"),
   },
   {
+    title: "Roadmap: the phases from the devnet to mainnet (docs/ROADMAP.md)",
+    text: read("stein-chain", "docs/ROADMAP.md"),
+  },
+  {
     title: "What is planned, none of it built (docs/PLANS.md)",
     text: read("stein-chain", "docs/PLANS.md"),
   },
@@ -66,7 +70,8 @@ const documents = [
       "Source code: https://github.com/steinchain",
       "Specification: https://github.com/steinchain/stein-chain/blob/main/docs/SPEC.md",
       "X: https://x.com/steinscan",
-      "Telegram channel: https://t.me/steinchain (the only official one)",
+      "Telegram channel: https://t.me/steinchain (the only official one for news)",
+      "Network status, posted automatically: https://t.me/steinchainstatus",
     ].join("\n"),
   },
 ];
