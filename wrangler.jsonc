@@ -12,7 +12,7 @@
   "observability": { "enabled": true },
   "vars": {
     // The bot's username, without the @, as @BotFather gave it.
-    "BOT_USERNAME": "",
+    "BOT_USERNAME": "SteinTeamBot",
     // Comma-separated ids of the groups the bot answers in. Send /chatid in a
     // group to learn its id. In any other group the bot stays silent, so
     // nobody else can add it to theirs and spend this account's money.
