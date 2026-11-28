@@ -16,15 +16,19 @@ It is an automated assistant and says so. It can be wrong.
   does not know.
 - **Looks up** the devnet's current state on a public node (`RPC_URL`): the
   block height, an account, a transaction, recent blocks, tokens and pools.
-  It only reads. It holds no key and cannot send anything.
+  The lookups only read.
+- **Gives out devnet STEIN.** `/faucet <address>` sends 10 STEIN from an
+  account of the bot's own, once a day per person and per address, and at
+  most 50 times a day in all. The model takes no part in it.
 - **Does not** discuss price, buying, allocation or investment, ask for a key
   or passphrase, or message anyone first.
 - **Is silent** in any group not listed in `ALLOWED_GROUP_IDS`, so nobody can
   add it to their own group and spend this account's money.
 - **Limits** each person to 5 questions a minute and everyone together to 30.
-- **Keeps nothing.** No question, answer or user id is stored. The Worker's
+- **Keeps almost nothing.** No question or answer is stored. The Worker's
   log holds token counts and errors. Each question is sent to Anthropic's API
-  to be answered.
+  to be answered. The faucet remembers, for 24 hours, the Telegram user id
+  and the address of each claim, to hold people to one a day.
 
 ## Set it up
 
@@ -67,6 +71,24 @@ It is an automated assistant and says so. It can be wrong.
 7. **Describe it.** `scripts\brand-telegram.ps1` sets the text people see
    before they press Start, the line on the bot's profile and its command
    menu. The picture and display name are set in @BotFather.
+
+## The faucet
+
+The faucet has an account of its own. Its key is a Worker secret and exists
+nowhere else; it is never the devnet's main faucet key, so the most that can
+be lost is what the account holds.
+
+1. `node scripts/make-faucet-key.mjs` makes the key, stores it as
+   `FAUCET_SEED` and prints the faucet's address.
+2. Send that address devnet STEIN, from the main faucet on the validator's
+   machine (the chain repository's `deploy/README.md`). 1,000 STEIN is 100
+   claims.
+3. `npm run deploy`.
+
+`FAUCET_AMOUNT_STEIN` and `FAUCET_DAILY_CAP` in `wrangler.jsonc` set the size
+of a claim and the most claims in a day. When the account cannot cover a
+claim the bot says the faucet is empty and logs `faucet_empty`. Without the
+secret, `/faucet` answers that it is switched off.
 
 ## Cost
 

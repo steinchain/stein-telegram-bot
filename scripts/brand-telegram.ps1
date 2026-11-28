@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $description = @"
 I answer questions about Stein Chain, the layer-1 blockchain that is post-quantum from genesis.
 
-Ask me how the chain, the wallet or the explorer work, or to look something up on the devnet: the current block, a transaction, an address.
+Ask me how the chain, the wallet or the explorer work, or to look something up on the devnet: the current block, a transaction, an address. Send /faucet and your address for some devnet STEIN to try the wallet with.
 
 I am an automated assistant and can be wrong. I never message anyone first, and nobody from Stein Chain will ask for your key or passphrase.
 "@
@@ -23,6 +23,7 @@ $about = "Automated assistant for Stein Chain. Answers from the published docs a
 
 $commands = @(
     @{ command = "ask"; description = "Ask a question about Stein Chain" },
+    @{ command = "faucet"; description = "Get devnet STEIN: /faucet <your address>" },
     @{ command = "help"; description = "What this bot does" }
 )
 

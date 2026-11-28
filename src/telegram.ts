@@ -38,6 +38,7 @@ export const MAX_MESSAGE_CHARS = 4096;
 export type Decision =
   | { kind: "ignore" }
   | { kind: "say"; text: string }
+  | { kind: "faucet"; address: string; limitKey: string }
   | { kind: "answer"; question: string; context?: string; limitKey: string };
 
 export const HELP =
@@ -47,7 +48,8 @@ export const HELP =
   "steinchain.com.\n\n" +
   "In a group, start your message with /ask, mention me, or reply to one " +
   "of my messages. I can also look things up on the devnet: the current " +
-  "block, a transaction, an address. I never message " +
+  "block, a transaction, an address. To get some devnet STEIN, send " +
+  "/faucet followed by your address. I never message " +
   "anyone first, and nobody from Stein Chain will ask for your key or " +
   "passphrase.";
 
@@ -92,6 +94,9 @@ export function decide(update: TgUpdate, rules: Rules): Decision {
   if (command) {
     if (command.name === "start" || command.name === "help") return { kind: "say", text: HELP };
     if (command.name === "chatid") return { kind: "say", text: `This chat's id is ${message.chat.id}.` };
+    if (command.name === "faucet") {
+      return { kind: "faucet", address: command.rest.trim().split(/\s+/)[0] ?? "", limitKey: String(sender) };
+    }
     if (command.name !== "ask") return { kind: "ignore" };
     text = command.rest;
   } else {

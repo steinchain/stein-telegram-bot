@@ -8,6 +8,8 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { type Answerer, DEFAULT_MODEL, answerer, failureMessage } from "./answer";
 import { DEFAULT_RPC, chainTools } from "./chain";
+import { walletCore } from "./core";
+import { type FaucetConfig, type FaucetDeps, type Ledger, claim, parseSeed } from "./faucet";
 import { type Fetch, type Rules, type TgUpdate, decide, reply, telegram } from "./telegram";
 
 export interface Env {
@@ -20,8 +22,16 @@ export interface Env {
   /** Comma-separated ids of the groups the bot answers in. */
   ALLOWED_GROUP_IDS?: string;
   MODEL?: string;
-  /** The node the bot reads the devnet from. */
+  /** The node the bot reads the devnet from, and sends faucet claims to. */
   RPC_URL?: string;
+  /** The faucet account's seed, 64 hex characters. Without it there is no faucet. */
+  FAUCET_SEED?: string;
+  /** Whole STEIN per claim. */
+  FAUCET_AMOUNT_STEIN?: string;
+  /** Most claims in one day, from everyone together. */
+  FAUCET_DAILY_CAP?: string;
+  /** Who claimed in the last day. */
+  FAUCET?: Ledger;
   /** Per person. */
   USER_LIMITER: RateLimit;
   /** Everyone together: a ceiling on what the bot can spend. */
@@ -31,6 +41,24 @@ export interface Env {
 export interface Deps {
   fetcher: Fetch;
   answer: Answerer;
+  /** Handles a faucet claim; absent when the faucet is not set up. */
+  faucet?: (person: string, address: string) => Promise<string>;
+}
+
+const NO_FAUCET = "The faucet is not switched on at the moment.";
+
+/** The faucet as configured in `env`, or nothing if it is not set up. */
+export function faucetConfig(env: Env): FaucetConfig | undefined {
+  const seed = parseSeed(env.FAUCET_SEED);
+  if (!seed || !env.FAUCET) return undefined;
+  const amount = /^\d{1,6}$/.test(env.FAUCET_AMOUNT_STEIN ?? "") ? BigInt(env.FAUCET_AMOUNT_STEIN!) : 10n;
+  const cap = Number(env.FAUCET_DAILY_CAP);
+  return {
+    seed,
+    amountStein: amount > 0n ? amount : 10n,
+    dailyCap: Number.isSafeInteger(cap) && cap > 0 ? cap : 50,
+    rpc: env.RPC_URL || DEFAULT_RPC,
+  };
 }
 
 const SLOW_DOWN = "You're asking faster than I can answer. Please wait a minute.";
@@ -62,6 +90,9 @@ export async function handleUpdate(update: TgUpdate, env: Env, deps: Deps): Prom
 
     const person = await env.USER_LIMITER.limit({ key: decision.limitKey });
     if (!person.success) return await say(SLOW_DOWN);
+    if (decision.kind === "faucet") {
+      return await say(deps.faucet ? await deps.faucet(decision.limitKey, decision.address) : NO_FAUCET);
+    }
     const everyone = await env.GLOBAL_LIMITER.limit({ key: "all" });
     if (!everyone.success) {
       console.log(JSON.stringify({ event: "global_limit" }));
@@ -115,6 +146,20 @@ export default {
     const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
     const tools = chainTools(fetcher, env.RPC_URL || DEFAULT_RPC);
     const deps: Deps = { fetcher, answer: answerer(client, env.MODEL || DEFAULT_MODEL, tools) };
+    const config = faucetConfig(env);
+    if (config && env.FAUCET) {
+      const ledger = env.FAUCET;
+      deps.faucet = async (person, address) => {
+        const faucet: FaucetDeps = {
+          core: await walletCore(),
+          fetcher,
+          ledger,
+          now: () => Date.now(),
+          sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        };
+        return claim(faucet, config, person, address);
+      };
+    }
     // Telegram is answered at once and the work goes on after: an update it
     // has to wait for is one it sends again.
     ctx.waitUntil(handleUpdate(update, env, deps));
