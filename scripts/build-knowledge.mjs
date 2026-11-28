@@ -52,6 +52,10 @@ const documents = [
     title: "Smart contract design, not built (docs/CONTRACTS.md)",
     text: read("stein-chain", "docs/CONTRACTS.md"),
   },
+  {
+    title: "What is planned, none of it built (docs/PLANS.md)",
+    text: read("stein-chain", "docs/PLANS.md"),
+  },
   { title: "steinwallet README", text: read("stein-wallet", "README.md") },
   {
     title: "Where things are",

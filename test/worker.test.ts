@@ -259,6 +259,16 @@ describe("what the bot knows", () => {
     expect(text.length).toBeGreaterThan(50_000);
   });
 
+  it("knows the plans as plans, and the sale only as far as it is published", () => {
+    const text = documents();
+    expect(text).toContain("What is planned, none of it built");
+    expect(text).toContain("No sale is");
+    expect(text).toContain("Q: Can I buy STEIN?");
+    for (const rule of ["no terms are published", "has not been published", "is not Stein Chain", "no prediction", "not a financial adviser"]) {
+      expect(RULES).toContain(rule);
+    }
+  });
+
   it("is told what it must not discuss", () => {
     for (const word of ["price", "investment", "passphrase", "never messages people first"]) {
       expect(RULES).toContain(word);
