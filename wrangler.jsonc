@@ -16,7 +16,7 @@
     // Comma-separated ids of the groups the bot answers in. Send /chatid in a
     // group to learn its id. In any other group the bot stays silent, so
     // nobody else can add it to theirs and spend this account's money.
-    "ALLOWED_GROUP_IDS": "",
+    "ALLOWED_GROUP_IDS": "-1005749128383",
     "MODEL": "claude-haiku-5-5",
     // The node the bot reads the devnet from. Read-only: the bot holds no key.
     "RPC_URL": "https://rpc.steinchain.com"
