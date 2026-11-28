@@ -127,6 +127,12 @@ were read from the cache.
 
 ## Change what it knows
 
+`npm run refresh` does all of it: it rebuilds the documents and the source
+snapshot, and if anything changed it checks the types, runs the tests,
+commits and pushes the two generated files, and deploys. It stops first if a
+repository's `main` here is not what is on GitHub. Run it after the
+specification, the FAQ or the code changes. By hand, step by step:
+
 `npm run knowledge` rebuilds `src/knowledge.generated.ts` from the `main`
 branch of `stein-site`, `stein-chain` and `stein-wallet`, checked out beside
 this repository, and `npm run code` rebuilds the source snapshot from the two
