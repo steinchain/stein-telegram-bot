@@ -2,6 +2,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import type { chainTools } from "./chain";
 import { RULES, documents, userTurn } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-haiku-5-5";
@@ -12,14 +13,24 @@ export const NO_ANSWER =
 
 export type Answerer = (question: string, context?: string) => Promise<string>;
 
-/** An answerer that asks `model` through `client`. */
-export function answerer(client: Anthropic, model: string): Answerer {
+/** Most requests to the model for one question: lookups, then the answer. */
+const MAX_ITERATIONS = 4;
+
+/** An answerer that asks `model` through `client`, with `tools` to look things up on the devnet. */
+export function answerer(client: Anthropic, model: string, tools: ReturnType<typeof chainTools> = []): Answerer {
   // Server-side fallback re-runs a request the model's safety classifiers
   // declined on another model, inside the same call. Haiku has none.
   const fallback = !model.includes("haiku");
   return async (question, context) => {
-    const response = await client.beta.messages.create({
+    // The SDK's runner makes the request, runs the lookups the model asks
+    // for, sends their results back, and returns the model's final message.
+    const response = await client.beta.messages.toolRunner({
       model,
+      tools,
+      max_iterations: MAX_ITERATIONS,
+      // The whole conversation goes with every request, and none of it is
+      // kept by the API between them: a question is at most a few turns.
+      thread: false,
       max_tokens: 4000,
       // A short factual answer from documents in the prompt: low effort.
       output_config: { effort: "low" },

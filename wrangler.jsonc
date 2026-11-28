@@ -17,7 +17,9 @@
     // group to learn its id. In any other group the bot stays silent, so
     // nobody else can add it to theirs and spend this account's money.
     "ALLOWED_GROUP_IDS": "",
-    "MODEL": "claude-haiku-5-5"
+    "MODEL": "claude-haiku-5-5",
+    // The node the bot reads the devnet from. Read-only: the bot holds no key.
+    "RPC_URL": "https://rpc.steinchain.com"
   },
   "ratelimits": [
     // One person: 5 questions a minute.

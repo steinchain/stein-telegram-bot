@@ -7,6 +7,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { type Answerer, DEFAULT_MODEL, answerer, failureMessage } from "./answer";
+import { DEFAULT_RPC, chainTools } from "./chain";
 import { type Fetch, type Rules, type TgUpdate, decide, reply, telegram } from "./telegram";
 
 export interface Env {
@@ -19,6 +20,8 @@ export interface Env {
   /** Comma-separated ids of the groups the bot answers in. */
   ALLOWED_GROUP_IDS?: string;
   MODEL?: string;
+  /** The node the bot reads the devnet from. */
+  RPC_URL?: string;
   /** Per person. */
   USER_LIMITER: RateLimit;
   /** Everyone together: a ceiling on what the bot can spend. */
@@ -109,7 +112,9 @@ export default {
       return new Response("bad request\n", { status: 400 });
     }
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-    const deps: Deps = { fetcher: (input, init) => fetch(input, init), answer: answerer(client, env.MODEL || DEFAULT_MODEL) };
+    const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
+    const tools = chainTools(fetcher, env.RPC_URL || DEFAULT_RPC);
+    const deps: Deps = { fetcher, answer: answerer(client, env.MODEL || DEFAULT_MODEL, tools) };
     // Telegram is answered at once and the work goes on after: an update it
     // has to wait for is one it sends again.
     ctx.waitUntil(handleUpdate(update, env, deps));
