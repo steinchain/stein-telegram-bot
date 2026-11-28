@@ -1,0 +1,118 @@
+// The Worker: Telegram calls POST /telegram with each update.
+//
+// Secrets (wrangler secret put): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,
+// ANTHROPIC_API_KEY. Nothing about a question or the person asking is stored;
+// the log holds token counts and errors.
+
+import Anthropic from "@anthropic-ai/sdk";
+
+import { type Answerer, DEFAULT_MODEL, answerer, failureMessage } from "./answer";
+import { type Fetch, type Rules, type TgUpdate, decide, reply, telegram } from "./telegram";
+
+export interface Env {
+  TELEGRAM_BOT_TOKEN: string;
+  /** Telegram sends this back in a header with every update. */
+  TELEGRAM_WEBHOOK_SECRET: string;
+  ANTHROPIC_API_KEY: string;
+  /** The bot's username, without the @. */
+  BOT_USERNAME: string;
+  /** Comma-separated ids of the groups the bot answers in. */
+  ALLOWED_GROUP_IDS?: string;
+  MODEL?: string;
+  /** Per person. */
+  USER_LIMITER: RateLimit;
+  /** Everyone together: a ceiling on what the bot can spend. */
+  GLOBAL_LIMITER: RateLimit;
+}
+
+export interface Deps {
+  fetcher: Fetch;
+  answer: Answerer;
+}
+
+const SLOW_DOWN = "You're asking faster than I can answer. Please wait a minute.";
+
+export function rules(env: Env): Rules {
+  const ids = (env.ALLOWED_GROUP_IDS ?? "")
+    .split(",")
+    .map((id) => Number(id.trim()))
+    .filter((id) => Number.isSafeInteger(id) && id !== 0);
+  return { botUsername: env.BOT_USERNAME.replace(/^@/, ""), allowedGroups: new Set(ids) };
+}
+
+/** Whether `given` is the webhook secret, compared without an early exit. */
+export function secretMatches(given: string | null, expected: string): boolean {
+  if (given === null || expected === "" || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Acts on one update. Every failure ends here: Telegram is never asked to retry. */
+export async function handleUpdate(update: TgUpdate, env: Env, deps: Deps): Promise<void> {
+  const decision = decide(update, rules(env));
+  const message = update.message;
+  if (decision.kind === "ignore" || !message) return;
+  const say = (text: string) => reply(deps.fetcher, env.TELEGRAM_BOT_TOKEN, message, text);
+  try {
+    if (decision.kind === "say") return await say(decision.text);
+
+    const person = await env.USER_LIMITER.limit({ key: decision.limitKey });
+    if (!person.success) return await say(SLOW_DOWN);
+    const everyone = await env.GLOBAL_LIMITER.limit({ key: "all" });
+    if (!everyone.success) {
+      console.log(JSON.stringify({ event: "global_limit" }));
+      return await say("I'm getting a lot of questions right now. Please ask again in a minute.");
+    }
+
+    // "typing…" while the answer is written. Cosmetic: its failure is not ours.
+    await telegram(deps.fetcher, env.TELEGRAM_BOT_TOKEN, "sendChatAction", {
+      chat_id: message.chat.id,
+      message_thread_id: message.message_thread_id,
+      action: "typing",
+    }).catch(() => undefined);
+
+    let text: string;
+    try {
+      text = await deps.answer(decision.question, decision.context);
+    } catch (error) {
+      console.error(JSON.stringify({ event: "answer_failed", error: describe(error) }));
+      text = failureMessage(error);
+    }
+    await say(text);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "update_failed", error: describe(error) }));
+  }
+}
+
+function describe(error: unknown): string {
+  if (error instanceof Anthropic.APIError) return `${error.status ?? "connection"} ${error.message}`;
+  return error instanceof Error ? error.message : String(error);
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/") {
+      return new Response("stein-telegram-bot\n");
+    }
+    if (request.method !== "POST" || url.pathname !== "/telegram") {
+      return new Response("not found\n", { status: 404 });
+    }
+    if (!secretMatches(request.headers.get("x-telegram-bot-api-secret-token"), env.TELEGRAM_WEBHOOK_SECRET)) {
+      return new Response("forbidden\n", { status: 403 });
+    }
+    let update: TgUpdate;
+    try {
+      update = (await request.json()) as TgUpdate;
+    } catch {
+      return new Response("bad request\n", { status: 400 });
+    }
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const deps: Deps = { fetcher: (input, init) => fetch(input, init), answer: answerer(client, env.MODEL || DEFAULT_MODEL) };
+    // Telegram is answered at once and the work goes on after: an update it
+    // has to wait for is one it sends again.
+    ctx.waitUntil(handleUpdate(update, env, deps));
+    return new Response("ok\n");
+  },
+} satisfies ExportedHandler<Env>;

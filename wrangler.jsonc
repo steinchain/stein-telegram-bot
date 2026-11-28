@@ -1,0 +1,28 @@
+// The Stein Chain Telegram bot: a Worker that Telegram calls with each update.
+//
+// Secrets are not here. Set them once with `npx wrangler secret put <NAME>`:
+//   TELEGRAM_BOT_TOKEN        from @BotFather
+//   TELEGRAM_WEBHOOK_SECRET   any long random string; Telegram sends it back
+//   ANTHROPIC_API_KEY         from console.anthropic.com
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stein-telegram-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "vars": {
+    // The bot's username, without the @, as @BotFather gave it.
+    "BOT_USERNAME": "",
+    // Comma-separated ids of the groups the bot answers in. Send /chatid in a
+    // group to learn its id. In any other group the bot stays silent, so
+    // nobody else can add it to theirs and spend this account's money.
+    "ALLOWED_GROUP_IDS": "",
+    "MODEL": "claude-opus-5-5"
+  },
+  "ratelimits": [
+    // One person: 5 questions a minute.
+    { "name": "USER_LIMITER", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } },
+    // Everyone together: 30 questions a minute. A ceiling on spend.
+    { "name": "GLOBAL_LIMITER", "namespace_id": "7302", "simple": { "limit": 30, "period": 60 } }
+  ]
+}
