@@ -60,6 +60,10 @@ const documents = [
     title: "What is planned, none of it built (docs/PLANS.md)",
     text: read("stein-chain", "docs/PLANS.md"),
   },
+  {
+    title: "The demo agents, Teller and Scholar (docs/DEMO-AGENTS.md)",
+    text: read("stein-chain", "docs/DEMO-AGENTS.md"),
+  },
   { title: "steinwallet README", text: read("stein-wallet", "README.md") },
   {
     title: "Where things are",
