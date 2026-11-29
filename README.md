@@ -16,6 +16,18 @@ limits in code before it is signed. What they do for people is described in
 To build and deploy your own agent, start from
 [Build an agent on Stein Chain](https://github.com/steinchain/stein-agent/blob/main/docs/BUILDING.md).
 
+## In Telegram
+
+The pictures that identify each part:
+
+<table>
+<tr><td align="center" width="160"><img src="docs/images/bot.png" width="72" height="72" alt="The bot"><br><b>@steinchainbot</b><br><sub>This bot: answers, faucet, agents</sub></td><td align="center" width="160"><img src="docs/images/chat.png" width="72" height="72" alt="Community chat"><br><b>Stein Chain Chat</b><br><sub>The community group it answers in</sub></td><td align="center" width="160"><img src="docs/images/channel.png" width="72" height="72" alt="News channel"><br><b>Stein Chain</b><br><sub>News channel, t.me/steinchain</sub></td><td align="center" width="160"><img src="docs/images/status.png" width="72" height="72" alt="Status channel"><br><b>Stein Chain Status</b><br><sub>Public status, t.me/steinchainstatus</sub></td></tr>
+<tr><td align="center" width="160"><img src="docs/images/alerts.png" width="72" height="72" alt="Alerts group"><br><b>Stein Chain Alerts</b><br><sub>The team's private alerts</sub></td><td align="center" width="160"><img src="docs/images/teller.png" width="72" height="72" alt="Teller"><br><b>Teller</b><br><sub>Demo agent, /agent: reads the devnet</sub></td><td align="center" width="160"><img src="docs/images/scholar.png" width="72" height="72" alt="Scholar"><br><b>Scholar</b><br><sub>Demo agent, /scholar: reads the code</sub></td></tr>
+</table>
+
+Teller and Scholar answer inside the bot's chats; they have no accounts of their own in Telegram. The
+pictures are drawn from the Stein Chain mark with [Lucide](https://lucide.dev) icons (ISC licence).
+
 ## What it does and does not do
 
 - **Answers** every private message, and in a group only a message addressed
