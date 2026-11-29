@@ -39,6 +39,7 @@ export type Decision =
   | { kind: "ignore" }
   | { kind: "say"; text: string }
   | { kind: "faucet"; address: string; limitKey: string }
+  | { kind: "agent"; who: "teller" | "scholar"; message: string; context?: string; limitKey: string }
   | { kind: "answer"; question: string; context?: string; limitKey: string };
 
 export const HELP =
@@ -49,9 +50,22 @@ export const HELP =
   "In a group, start your message with /ask, mention me, or reply to one " +
   "of my messages. I can also look things up on the devnet: the current " +
   "block, a transaction, an address. To get some devnet STEIN, send " +
-  "/faucet followed by your address. I never message " +
+  "/faucet followed by your address. There are also two demo agents, " +
+  "AIs with devnet wallets of their own that pay each other for work: " +
+  "start a message with /agent to talk to Teller, which reads the live " +
+  "devnet and can send you a little STEIN, or /scholar to talk to " +
+  "Scholar, which reads the source code. I never message " +
   "anyone first, and nobody from Stein Chain will ask for your key or " +
   "passphrase.";
+
+export const AGENT_HELP =
+  "Two demo agents, each an AI with a devnet wallet of its own, answer here. " +
+  "Teller (/agent) reads the live devnet; Scholar (/scholar) reads Stein " +
+  "Chain's source code. When a question needs the other's skill, one hires " +
+  "the other and pays it in devnet STEIN, on chain. Either can send you a " +
+  "little devnet STEIN, within limits their software enforces. For example: " +
+  "/agent send 0.5 STEIN to st…, or /scholar how does the node check a " +
+  "signature, and what is the chain's height now? Devnet STEIN has no value.";
 
 const TOO_LONG = `That is longer than I read (${MAX_QUESTION_CHARS} characters). Please ask a shorter question.`;
 
@@ -96,6 +110,19 @@ export function decide(update: TgUpdate, rules: Rules): Decision {
     if (command.name === "chatid") return { kind: "say", text: `This chat's id is ${message.chat.id}.` };
     if (command.name === "faucet") {
       return { kind: "faucet", address: command.rest.trim().split(/\s+/)[0] ?? "", limitKey: String(sender) };
+    }
+    if (command.name === "agent" || command.name === "scholar") {
+      const said = command.rest.replace(/\s+/g, " ").trim();
+      if (said === "") return { kind: "say", text: AGENT_HELP };
+      if (said.length > MAX_QUESTION_CHARS) return { kind: "say", text: TOO_LONG };
+      const replied = message.reply_to_message?.text;
+      return {
+        kind: "agent",
+        who: command.name === "agent" ? "teller" : "scholar",
+        message: said,
+        context: replied ? replied.slice(0, MAX_QUESTION_CHARS) : undefined,
+        limitKey: String(sender),
+      };
     }
     if (command.name !== "ask") return { kind: "ignore" };
     text = command.rest;

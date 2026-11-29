@@ -6,6 +6,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import { type AgentConfig, type AgentName, type Team, parseStein, runAgent } from "./agent";
 import { type Answerer, DEFAULT_MODEL, answerer, failureMessage } from "./answer";
 import { DEFAULT_RPC, chainTools } from "./chain";
 import { codeTools } from "./code";
@@ -50,6 +51,22 @@ export interface Env {
   WATCH_SITES?: string;
   /** Whole STEIN below which the faucet is reported as low. */
   FAUCET_LOW_STEIN?: string;
+  /** Teller's account seed, 64 hex characters. Without it /agent is switched off. */
+  AGENT_SEED?: string;
+  /** Scholar's account seed, 64 hex characters. Without it /scholar is switched off. */
+  SCHOLAR_SEED?: string;
+  /** STEIN: what one agent pays the other for one job. */
+  AGENT_HIRE_PRICE?: string;
+  /** Hires one person's messages may cause in a day. */
+  AGENT_HIRES_PER_PERSON?: string;
+  /** STEIN: the most one agent spends on hiring in a day. */
+  AGENT_HIRE_DAILY_CAP?: string;
+  /** STEIN: the most one agent transfer may move. */
+  AGENT_MAX_PER_TRANSFER?: string;
+  /** STEIN: the most the agent sends one person in a day. */
+  AGENT_PERSON_DAILY?: string;
+  /** STEIN: the most the agent sends everyone together in a day. */
+  AGENT_DAILY_CAP?: string;
   /** Per person. */
   USER_LIMITER: RateLimit;
   /** Everyone together: a ceiling on what the bot can spend. */
@@ -61,6 +78,44 @@ export interface Deps {
   answer: Answerer;
   /** Handles a faucet claim; absent when the faucet is not set up. */
   faucet?: (person: string, address: string) => Promise<string>;
+  /** Runs one /agent message; absent when the agent is not set up. */
+  agent?: (who: AgentName, person: string, message: string, context?: string) => Promise<string>;
+}
+
+const NO_AGENT = "The demo agents are not switched on at the moment.";
+
+const stein = (text: string | undefined, fallback: string) => parseStein(text ?? "") ?? parseStein(fallback)!;
+
+/** Both demo agents and the terms on which they hire each other; nothing if neither is set up. */
+export function teamConfig(env: Env): Team | undefined {
+  const teller = agentConfig(env, "teller");
+  const scholar = agentConfig(env, "scholar");
+  if (!teller && !scholar) return undefined;
+  const perPerson = Number(env.AGENT_HIRES_PER_PERSON);
+  return {
+    teller,
+    scholar,
+    hire: {
+      price: stein(env.AGENT_HIRE_PRICE, "0.05"),
+      perPersonDaily: Number.isSafeInteger(perPerson) && perPerson > 0 ? perPerson : 10,
+      dailyCap: stein(env.AGENT_HIRE_DAILY_CAP, "5"),
+    },
+  };
+}
+
+/** One demo agent as configured in `env`, or nothing if it is not set up. */
+export function agentConfig(env: Env, name: AgentName = "teller"): AgentConfig | undefined {
+  const seed = parseSeed(name === "teller" ? env.AGENT_SEED : env.SCHOLAR_SEED);
+  if (!seed || !env.FAUCET) return undefined;
+  return {
+    name,
+    seed,
+    rpc: env.RPC_URL || DEFAULT_RPC,
+    model: env.MODEL || DEFAULT_MODEL,
+    maxPerTransfer: stein(env.AGENT_MAX_PER_TRANSFER, "1"),
+    perPersonDaily: stein(env.AGENT_PERSON_DAILY, "2"),
+    dailyCap: stein(env.AGENT_DAILY_CAP, "20"),
+  };
 }
 
 const NO_FAUCET = "The faucet is not switched on at the moment.";
@@ -126,6 +181,10 @@ export async function handleUpdate(update: TgUpdate, env: Env, deps: Deps): Prom
 
     let text: string;
     try {
+      if (decision.kind === "agent") {
+        text = deps.agent ? await deps.agent(decision.who, decision.limitKey, decision.message, decision.context) : NO_AGENT;
+        return await say(text);
+      }
       text = await deps.answer(decision.question, decision.context);
     } catch (error) {
       console.error(JSON.stringify({ event: "answer_failed", error: describe(error) }));
@@ -184,6 +243,28 @@ export default {
         };
         return claim(faucet, config, person, address);
       };
+    }
+    const team = teamConfig(env);
+    if (team && env.FAUCET) {
+      const ledger = env.FAUCET;
+      deps.agent = async (who, person, message, context) =>
+        runAgent(
+          {
+            core: await walletCore(),
+            fetcher,
+            ledger,
+            client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
+            now: () => Date.now(),
+            sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            // Teller reads the devnet; Scholar reads the source code.
+            skills: { teller: chainTools(fetcher, env.RPC_URL || DEFAULT_RPC), scholar: codeTools(CODE) },
+          },
+          team,
+          who,
+          person,
+          message,
+          context,
+        );
     }
     // Telegram is answered at once and the work goes on after: an update it
     // has to wait for is one it sends again.

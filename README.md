@@ -27,6 +27,13 @@ It is an automated assistant and says so. It can be wrong.
 - **Gives out devnet STEIN.** `/faucet <address>` sends 10 STEIN from an
   account of the bot's own, once a day per person and per address, and at
   most 50 times a day in all. The model takes no part in it.
+- **Runs two demo agents** that hire each other. `/agent` talks to Teller,
+  which reads the live devnet; `/scholar` talks to Scholar, which reads the
+  source code. Each is a Claude model with a devnet account of its own. When
+  a question needs the other's skill, one pays the other a fixed price in
+  devnet STEIN on chain, and the other checks the payment is in a block
+  before it does the job. Either can send a person a little STEIN. Limits in
+  the Worker's code, not the model, bound every payment (see below).
 - **Does not** discuss price, buying, allocation or investment, ask for a key
   or passphrase, or message anyone first.
 - **Is silent** in any group not listed in `ALLOWED_GROUP_IDS`, so nobody can
@@ -116,6 +123,38 @@ be lost is what the account holds.
 of a claim and the most claims in a day. When the account cannot cover a
 claim the bot says the faucet is empty and logs `faucet_empty`. Without the
 secret, `/faucet` answers that it is switched off.
+
+## The demo agents
+
+Teller and Scholar each have an account of their own, whose key is a Worker
+secret and exists nowhere else.
+
+1. `node scripts/make-agent-key.mjs teller` and
+   `node scripts/make-agent-key.mjs scholar` make the keys, store them as
+   `AGENT_SEED` and `SCHOLAR_SEED`, and print the two addresses.
+2. Send each address a little devnet STEIN: 10 is plenty.
+3. `npm run deploy`.
+
+What a model asks for and what is paid are decided apart. The model calls a
+tool; the code checks the request against the limits in `wrangler.jsonc`
+and only then signs:
+
+| Setting | What it bounds | Default |
+|---|---|---|
+| `AGENT_MAX_PER_TRANSFER` | One payment to a person, in STEIN | 1 |
+| `AGENT_PERSON_DAILY` | What one agent sends one person in a day | 2 |
+| `AGENT_DAILY_CAP` | What one agent sends everyone in a day | 20 |
+| `AGENT_HIRE_PRICE` | What one agent pays the other for one job | 0.05 |
+| `AGENT_HIRES_PER_PERSON` | Hires one person's messages may cause in a day | 10 |
+| `AGENT_HIRE_DAILY_CAP` | What one agent spends on hiring in a day | 5 |
+
+A hired agent cannot hire back and pays no one on that job, so one message
+causes at most one level of hiring. Each reply ends with every payment made,
+with its explorer link. The limits are the Worker's, not the chain's: whoever
+holds a key could sign without them, so keep in each account only what it may
+lose. The ledger keeps, for two days, how much each Telegram user id was sent
+and how many hires their messages caused. Without a key, that agent answers
+that it is switched off, and the other is told it cannot hire it.
 
 ## Cost
 

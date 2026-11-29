@@ -60,20 +60,32 @@ async function getJson(fetcher: Fetch, url: string): Promise<Record<string, unkn
 }
 
 /** Why a submission was refused, when the node says so. */
-class Refused extends Error {}
+export class Refused extends Error {}
 
-/** Signs one claim against the node's current state and submits it. Returns the transaction id. */
-async function send(deps: FaucetDeps, config: FaucetConfig, to: string): Promise<string> {
-  const base = config.rpc.replace(/\/+$/, "");
-  const from = deps.core.addressFromSeed(config.seed);
+/** The sending account cannot cover the amount and the fee. */
+export class Empty extends Error {}
+
+/**
+ * Signs a transfer of `amount` base units from the account of `seed` to `to`,
+ * against the node's current state, and submits it. Returns the transaction
+ * id and the fee paid.
+ */
+export async function transferStein(
+  deps: { core: Core; fetcher: Fetch },
+  seed: Uint8Array,
+  rpc: string,
+  to: string,
+  amount: bigint,
+): Promise<{ id: string; fee: bigint }> {
+  const base = rpc.replace(/\/+$/, "");
+  const from = deps.core.addressFromSeed(seed);
   const status = await getJson(deps.fetcher, `${base}/status`);
   const account = await getJson(deps.fetcher, `${base}/account/${from}`);
-  const amount = config.amountStein * ONE_STEIN;
   // A transfer is under 2,500 bytes on any scheme: room for the fee.
   const needed = amount + BigInt(String(status.min_fee_per_byte ?? 0)) * 2500n;
   if (BigInt(String(account.balance ?? 0)) < needed) throw new Empty();
   const signed = deps.core.signTransfer({
-    seed: config.seed,
+    seed,
     chainId: BigInt(String(status.chain_id)),
     nonce: BigInt(String(account.nonce ?? 0)),
     expiresAt: BigInt(String(status.height)) + TTL_BLOCKS,
@@ -92,11 +104,13 @@ async function send(deps: FaucetDeps, config: FaucetConfig, to: string): Promise
     const body = (await response.json().catch(() => ({}))) as { error?: unknown };
     throw new Refused(String(body.error ?? `the node answered ${response.status}`));
   }
-  return signed.id;
+  return { id: signed.id, fee: signed.fee };
 }
 
-/** The faucet's account cannot cover a claim. */
-class Empty extends Error {}
+/** Signs one claim against the node's current state and submits it. Returns the transaction id. */
+async function send(deps: FaucetDeps, config: FaucetConfig, to: string): Promise<string> {
+  return (await transferStein(deps, config.seed, config.rpc, to, config.amountStein * ONE_STEIN)).id;
+}
 
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 

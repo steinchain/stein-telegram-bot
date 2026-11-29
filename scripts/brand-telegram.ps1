@@ -24,6 +24,8 @@ $about = "Automated assistant for Stein Chain. Answers from the published docs a
 $commands = @(
     @{ command = "ask"; description = "Ask a question about Stein Chain" },
     @{ command = "faucet"; description = "Get devnet STEIN: /faucet <your address>" },
+    @{ command = "agent"; description = "Talk to Teller, the demo agent that reads the devnet" },
+    @{ command = "scholar"; description = "Talk to Scholar, the demo agent that reads the code" },
     @{ command = "help"; description = "What this bot does" }
 )
 
