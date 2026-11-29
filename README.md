@@ -181,7 +181,8 @@ Once a day each way, with nobody asking, one agent hires the other
 09:00 UTC Teller asks Scholar about the code, each from a fixed list of
 questions. The hire goes through the same tool, price and limits as any other,
 and the question, the answer and the payment's link are posted to
-`AGENT_EXCHANGE_CHAT_ID` (the status channel). It runs at most once a day for
+`AGENT_EXCHANGE_CHAT_ID` (the Stein Chain Chat group; the status channel
+keeps only outages). It runs at most once a day for
 each agent however often the trigger fires; if a payment fails, the team's
 alert chat is told. Remove `AGENT_EXCHANGE_CHAT_ID` to stop it.
 

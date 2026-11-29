@@ -87,7 +87,7 @@ export async function exchange(
       `${title(hirer)} asked: ${question}\n\n` +
       `${title(to.name)} answered: ${answer}\n\n` +
       `Payment: https://steinscan.io/#/tx/${tx}\n\n` +
-      "Talk to them yourself: /agent (Teller) and /scholar (Scholar) in @steinchainbot.",
+      "Ask them yourself: start a message with /agent (Teller) or /scholar (Scholar), here or in a private chat with @steinchainbot.",
   );
   return { kind: "posted", tx };
 }
