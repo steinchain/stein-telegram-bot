@@ -2,6 +2,7 @@
   "name": "stein-telegram-bot",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Answers questions about Stein Chain in Telegram, from the project's published documents",
   "type": "module",
   "scripts": {

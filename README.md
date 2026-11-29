@@ -8,6 +8,14 @@ replies.
 
 It is an automated assistant and says so. It can be wrong.
 
+**Building an agent?** The two demo agents, Teller and Scholar, are in
+[`src/agent.ts`](src/agent.ts): Claude models with devnet wallets of their own
+that hire each other and pay on chain, with every payment checked against
+limits in code before it is signed. What they do for people is described in
+[DEMO-AGENTS.md](https://github.com/steinchain/stein-chain/blob/main/docs/DEMO-AGENTS.md).
+To build and deploy your own agent, start from
+[Build an agent on Stein Chain](https://github.com/steinchain/stein-agent/blob/main/docs/BUILDING.md).
+
 ## What it does and does not do
 
 - **Answers** every private message, and in a group only a message addressed
@@ -189,3 +197,7 @@ npm run build      # bundles without deploying
 
 Commits are authored and committed as `Nick Forshteyn <nick@cintelis.ai>`,
 with no co-author or tool credit, as in the other Stein Chain repositories.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
