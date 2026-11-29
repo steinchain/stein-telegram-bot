@@ -6,12 +6,13 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import { type AgentConfig, type AgentName, type Team, parseStein, runAgent } from "./agent";
+import { type AgentConfig, type AgentDeps, type AgentName, type Team, parseStein, runAgent } from "./agent";
 import { type Answerer, DEFAULT_MODEL, answerer, failureMessage } from "./answer";
 import { DEFAULT_RPC, chainTools } from "./chain";
 import { codeTools } from "./code";
 import { CODE } from "./code.generated";
 import { walletCore } from "./core";
+import { EXCHANGES, exchange } from "./exchange";
 import { type FaucetConfig, type FaucetDeps, type Ledger, claim, parseSeed } from "./faucet";
 import { type MonitorConfig, watch } from "./monitor";
 import { type Fetch, type Rules, type TgUpdate, decide, reply, telegram } from "./telegram";
@@ -69,6 +70,8 @@ export interface Env {
   AGENT_PERSON_DAILY?: string;
   /** STEIN: the most the agent sends everyone together in a day. */
   AGENT_DAILY_CAP?: string;
+  /** The chat the scheduled agent-to-agent exchange is posted to. Without it there is none. */
+  AGENT_EXCHANGE_CHAT_ID?: string;
   /** Per person. */
   USER_LIMITER: RateLimit;
   /** Everyone together: a ceiling on what the bot can spend. */
@@ -85,6 +88,20 @@ export interface Deps {
 }
 
 const NO_AGENT = "The demo agents are not switched on at the moment.";
+
+/** What the demo agents run with in this Worker. */
+async function agentDeps(env: Env, fetcher: Fetch, ledger: Ledger): Promise<AgentDeps> {
+  return {
+    core: await walletCore(),
+    fetcher,
+    ledger,
+    client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    // Teller reads the devnet; Scholar reads the source code.
+    skills: { teller: chainTools(fetcher, env.RPC_URL || DEFAULT_RPC), scholar: codeTools(CODE) },
+  };
+}
 
 const stein = (text: string | undefined, fallback: string) => parseStein(text ?? "") ?? parseStein(fallback)!;
 
@@ -250,23 +267,7 @@ export default {
     if (team && env.FAUCET) {
       const ledger = env.FAUCET;
       deps.agent = async (who, person, message, context) =>
-        runAgent(
-          {
-            core: await walletCore(),
-            fetcher,
-            ledger,
-            client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
-            now: () => Date.now(),
-            sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-            // Teller reads the devnet; Scholar reads the source code.
-            skills: { teller: chainTools(fetcher, env.RPC_URL || DEFAULT_RPC), scholar: codeTools(CODE) },
-          },
-          team,
-          who,
-          person,
-          message,
-          context,
-        );
+        runAgent(await agentDeps(env, fetcher, ledger), team, who, person, message, context);
     }
     // Telegram is answered at once and the work goes on after: an update it
     // has to wait for is one it sends again.
@@ -274,11 +275,13 @@ export default {
     return new Response("ok\n");
   },
 
-  /** The watch (src/monitor.ts), on the schedule in wrangler.jsonc. */
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+  /** On the schedule in wrangler.jsonc: the watch (src/monitor.ts), and the agents' exchange (src/exchange.ts). */
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
+    const hirer = EXCHANGES[controller.cron];
+    if (hirer) return runExchange(env, fetcher, hirer);
     const chat = env.ALERT_CHAT_ID?.trim();
     if (!chat || !env.FAUCET) return;
-    const fetcher: Deps["fetcher"] = (input, init) => fetch(input, init);
     const list = (text: string | undefined) => (text ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     const status = env.STATUS_CHAT_ID?.trim();
     const send = (to: string, text: string) =>
@@ -314,3 +317,20 @@ export default {
     });
   },
 } satisfies ExportedHandler<Env>;
+
+/** One scheduled agent-to-agent job, posted to its chat; a failure goes to the team. */
+async function runExchange(env: Env, fetcher: Fetch, hirer: AgentName): Promise<void> {
+  const chat = env.AGENT_EXCHANGE_CHAT_ID?.trim();
+  const team = teamConfig(env);
+  if (!chat || !team || !env.FAUCET) return;
+  const send = (to: string, text: string) =>
+    telegram(fetcher, env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: to, text, link_preview_options: { is_disabled: true } });
+  try {
+    const outcome = await exchange(await agentDeps(env, fetcher, env.FAUCET), team, hirer, (text) => send(chat, text));
+    console.log(JSON.stringify({ event: "agent_exchange", hirer, ...outcome }));
+    const alerts = env.ALERT_CHAT_ID?.trim();
+    if (outcome.kind === "failed" && alerts) await send(alerts, `The agents' scheduled exchange (${hirer} hiring) did not happen: ${outcome.reason}`);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "agent_exchange_failed", hirer, error: describe(error) }));
+  }
+}

@@ -57,9 +57,12 @@
     "WATCH_SITES": "https://steinchain.com,https://wallet.steinchain.com,https://steinscan.io",
     "FAUCET_LOW_STEIN": "100",
     // A demo agent's account below this many STEIN is reported to the team.
-    "AGENT_LOW_STEIN": "3"
+    "AGENT_LOW_STEIN": "3",
+    // Where the agents' daily exchange is posted (src/exchange.ts). Remove to stop it.
+    "AGENT_EXCHANGE_CHAT_ID": "@steinchainstatus"
   },
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Every 5 minutes the watch; at 09:00 and 23:00 UTC one agent hires the other.
+  "triggers": { "crons": ["*/5 * * * *", "0 9 * * *", "0 23 * * *"] },
   // Who used the faucet in the last 24 hours: a Telegram user id and an
   // address per claim, forgotten after a day. Also the number of answers the
   // web chat has given today; nothing about a web visitor is kept.

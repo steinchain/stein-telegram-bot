@@ -176,6 +176,15 @@ lose. The ledger keeps, for two days, how much each Telegram user id was sent
 and how many hires their messages caused. Without a key, that agent answers
 that it is switched off, and the other is told it cannot hire it.
 
+Once a day each way, with nobody asking, one agent hires the other
+(`src/exchange.ts`): at 23:00 UTC Scholar asks Teller about the devnet, and at
+09:00 UTC Teller asks Scholar about the code, each from a fixed list of
+questions. The hire goes through the same tool, price and limits as any other,
+and the question, the answer and the payment's link are posted to
+`AGENT_EXCHANGE_CHAT_ID` (the status channel). It runs at most once a day for
+each agent however often the trigger fires; if a payment fails, the team's
+alert chat is told. Remove `AGENT_EXCHANGE_CHAT_ID` to stop it.
+
 ## Cost
 
 Each question sends the documents (about 32,000 tokens) to the model. They
