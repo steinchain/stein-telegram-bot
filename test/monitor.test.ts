@@ -9,6 +9,8 @@ const config: MonitorConfig = {
   sites: ["https://site.example"],
   faucetAddress: "st" + "ab".repeat(36),
   faucetLowStein: 100,
+  agents: [{ name: "Teller", address: "st" + "cd".repeat(36) }],
+  agentLowStein: 3,
 };
 
 /** A network in which everything is well, except what `over` says. */
@@ -18,6 +20,7 @@ function network(over: Record<string, unknown> = {}): Fetch {
     "https://follower.example/status": { height: 50 },
     "https://site.example": "<html>",
     [`https://rpc.example/account/${config.faucetAddress}`]: { balance_stein: "900.5" },
+    [`https://rpc.example/account/${config.agents![0]!.address}`]: { balance_stein: "9.85" },
     ...over,
   };
   return async (input) => {
@@ -81,6 +84,19 @@ describe("a check", () => {
     expect(await keys(network({ [account]: {} }))).toEqual(["faucet"]);
     // The node being down is one problem, not two.
     expect(await keys(network({ "https://rpc.example/status": undefined, [account]: undefined }))).toEqual(["rpc"]);
+  });
+
+  it("sees a demo agent whose account is low, tells only the team, and names the account", async () => {
+    const agent = config.agents![0]!;
+    const account = `https://rpc.example/account/${agent.address}`;
+    const found = await check(network({ [account]: { balance_stein: "2.5" } }), config, 50);
+    expect(found.problems).toEqual([
+      { key: "agent:Teller", text: `The demo agent Teller is low: 2.5 STEIN left, below 3. Top up ${agent.address}.` },
+    ]);
+    expect(await keys(network({ [account]: {} }))).toEqual(["agent:Teller"]);
+    expect(await keys(network({ [account]: { balance_stein: "3" } }))).toEqual([]);
+    // Without agents, nothing is asked about them.
+    expect((await check(network({ [account]: undefined }), { ...config, agents: undefined }, 50)).problems).toEqual([]);
   });
 });
 

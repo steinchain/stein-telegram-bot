@@ -38,6 +38,10 @@ export interface MonitorConfig {
   faucetAddress?: string;
   /** Whole STEIN below which the faucet is low. */
   faucetLowStein: number;
+  /** The demo agents' accounts, by the agent's name, for those switched on. */
+  agents?: Array<{ name: string; address: string }>;
+  /** STEIN below which an agent's account is low. */
+  agentLowStein?: number;
 }
 
 export interface Problem {
@@ -60,7 +64,7 @@ interface Seen {
 
 /** Said once in each place when the watch first runs, so it is known to reach them. */
 export const HELLO =
-  "The watch is on. Every five minutes I check the public node, the followers, the sites and the faucet, " +
+  "The watch is on. Every five minutes I check the public node, the followers, the sites, the faucet and the demo agents' accounts, " +
   "and post here when something is wrong and when it is right again.";
 export const HELLO_PUBLIC =
   "This channel reports the state of the Stein Chain devnet, wallet and explorer. It is automatic: a post " +
@@ -100,7 +104,8 @@ export async function check(
   const problems: Problem[] = [];
   const rpc = config.rpc.replace(/\/+$/, "");
 
-  const [status, followers, sites, faucet] = await Promise.all([
+  const agents = config.agents ?? [];
+  const [status, followers, sites, faucet, agentAccounts] = await Promise.all([
     getJson(fetcher, `${rpc}/status`),
     Promise.all(config.followers.map((url) => getJson(fetcher, `${url.replace(/\/+$/, "")}/status`))),
     Promise.all(
@@ -114,6 +119,7 @@ export async function check(
       }),
     ),
     config.faucetAddress ? getJson(fetcher, `${rpc}/account/${config.faucetAddress}`) : Promise.resolve(null),
+    Promise.all(agents.map((agent) => getJson(fetcher, `${rpc}/account/${agent.address}`))),
   ]);
 
   let height: number | undefined;
@@ -174,6 +180,21 @@ export async function check(
       });
     }
   }
+
+  // The same for each demo agent: it cannot pay people or hire the other
+  // once its account is empty.
+  const agentLow = config.agentLowStein ?? 3;
+  agentAccounts.forEach((account, i) => {
+    if (typeof account === "string") return;
+    const agent = agents[i]!;
+    const stein = Number(account.balance_stein ?? 0);
+    if (Number.isFinite(stein) && stein < agentLow) {
+      problems.push({
+        key: `agent:${agent.name}`,
+        text: `The demo agent ${agent.name} is low: ${stein} STEIN left, below ${agentLow}. Top up ${agent.address}.`,
+      });
+    }
+  });
 
   return { problems, height };
 }

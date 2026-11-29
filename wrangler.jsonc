@@ -55,7 +55,9 @@
     "STATUS_CHAT_ID": "@steinchainstatus",
     "WATCH_FOLLOWERS": "https://stein-follower.nick-598.workers.dev",
     "WATCH_SITES": "https://steinchain.com,https://wallet.steinchain.com,https://steinscan.io",
-    "FAUCET_LOW_STEIN": "100"
+    "FAUCET_LOW_STEIN": "100",
+    // A demo agent's account below this many STEIN is reported to the team.
+    "AGENT_LOW_STEIN": "3"
   },
   "triggers": { "crons": ["*/5 * * * *"] },
   // Who used the faucet in the last 24 hours: a Telegram user id and an

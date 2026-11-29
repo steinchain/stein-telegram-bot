@@ -51,6 +51,8 @@ export interface Env {
   WATCH_SITES?: string;
   /** Whole STEIN below which the faucet is reported as low. */
   FAUCET_LOW_STEIN?: string;
+  /** STEIN below which a demo agent's account is reported as low. */
+  AGENT_LOW_STEIN?: string;
   /** Teller's account seed, 64 hex characters. Without it /agent is switched off. */
   AGENT_SEED?: string;
   /** Scholar's account seed, 64 hex characters. Without it /scholar is switched off. */
@@ -286,12 +288,21 @@ export default {
         link_preview_options: { is_disabled: true },
       });
     const faucet = faucetConfig(env);
+    const team = teamConfig(env);
+    const core = await walletCore();
     const config: MonitorConfig = {
       rpc: env.RPC_URL || DEFAULT_RPC,
       followers: list(env.WATCH_FOLLOWERS),
       sites: list(env.WATCH_SITES),
-      faucetAddress: faucet ? (await walletCore()).addressFromSeed(faucet.seed) : undefined,
+      faucetAddress: faucet ? core.addressFromSeed(faucet.seed) : undefined,
       faucetLowStein: Number(env.FAUCET_LOW_STEIN) || 100,
+      agents: [team?.teller, team?.scholar]
+        .filter((agent) => agent !== undefined)
+        .map((agent) => ({
+          name: agent.name === "teller" ? "Teller" : "Scholar",
+          address: core.addressFromSeed(agent.seed),
+        })),
+      agentLowStein: Number(env.AGENT_LOW_STEIN) || 3,
     };
     await watch({
       fetcher,
