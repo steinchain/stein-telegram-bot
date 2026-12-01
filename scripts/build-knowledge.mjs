@@ -72,6 +72,7 @@ const documents = [
       "Block explorer (steinscan): https://steinscan.io",
       "Browser wallet (steinwallet): https://wallet.steinchain.com",
       "Source code: https://github.com/steinchain",
+      "Whitepaper (PDF): https://steinchain.com/whitepaper.pdf. Version 0.1, December 2026: the design, its measured cost, the consensus plan, a security analysis and how Stein Chain compares with other post-quantum work. Where it and the specification differ, the specification governs.",
       "Specification: https://github.com/steinchain/stein-chain/blob/main/docs/SPEC.md",
       "X: https://x.com/steinscan",
       "Telegram channel: https://t.me/steinchain (the only official one for news)",
