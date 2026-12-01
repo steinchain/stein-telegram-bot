@@ -46,6 +46,16 @@ function faq(html) {
 
 const documents = [
   { title: "FAQ (steinchain.com)", text: faq(read("stein-site", "public/index.html")) },
+  {
+    title: "The Stein Chain whitepaper",
+    text: [
+      "Stein Chain has a whitepaper. Link: https://steinchain.com/whitepaper.pdf (PDF, version 0.1, December 2026).",
+      "Title: Stein Chain: A Layer-1 Blockchain with Post-Quantum Signatures from Genesis. Author: Nick Forshteyn, co-founder.",
+      "It describes the design and its measured cost: post-quantum signatures only (FN-DSA-512 or ML-DSA for accounts, ML-DSA for validators), scheme tags, one-time key registration, per-byte fees, the witness rule, measurements from one machine, the planned consensus, wrapped classical assets and agent accounts (both planned, not built), a security analysis with its limits, and how Stein Chain compares with other post-quantum work.",
+      "It is not peer reviewed. Where it and the specification differ, the specification governs.",
+      "When someone asks for the whitepaper, a paper, or a document explaining the design, give this link.",
+    ].join("\n"),
+  },
   { title: "Stein Chain README", text: read("stein-chain", "README.md") },
   { title: "Protocol specification (docs/SPEC.md)", text: read("stein-chain", "docs/SPEC.md") },
   {
